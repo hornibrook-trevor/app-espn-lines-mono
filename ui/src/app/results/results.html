@@ -22,6 +22,30 @@
     </div>
   </div>
 
+  @if (show2026PlayoffTiebreakers) {
+    <section class="card mb-4" aria-labelledby="playoff-tiebreakers-heading">
+      <div class="card-body">
+        <h3 id="playoff-tiebreakers-heading" class="h5">College Football Playoff tiebreakers</h3>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <h4 class="h6">Tied for first</h4>
+            <ul class="mb-0">
+              <li>Seath · Indiana +1.5 vs. BYU</li>
+              <li>Dale Ray · Iowa–Tennessee under 36.5</li>
+            </ul>
+          </div>
+          <div class="col-md-6">
+            <h4 class="h6">Tied for third</h4>
+            <ul class="mb-0">
+              <li>Jordan Vance · Indiana +1.5 vs. BYU</li>
+              <li>Coleman · Texas Tech–Miami over 64.5</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  }
+
   @if (loading) {
     <p class="text-center">Loading…</p>
   } @else if (error) {

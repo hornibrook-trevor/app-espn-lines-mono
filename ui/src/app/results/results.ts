@@ -41,6 +41,10 @@ export class ResultsComponent implements OnInit {
     return SPORT_OPTIONS.find((option) => option.key === key)?.label ?? key;
   }
 
+  get show2026PlayoffTiebreakers(): boolean {
+    return this.season === '2026' && this.sportService.sportKey() === 'americanfootball_ncaaf';
+  }
+
   ngOnInit(): void {
     const current = this.dateService.getSeasonYear();
     // Always offer current + prior seasons (includes LOTW 2025 import)
