@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { IPickSummary } from './picks-summary.model';
+import { IPickSummary, TiebreakerSummary } from './picks-summary.model';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -14,6 +14,12 @@ export class PicksSummaryService {
 
   getPicksSummary(): Observable<IPickSummary[]> {
     return this.http.get<IPickSummary[]>(`${environment.apiBaseUrl}/picks/all`, {
+      headers: this.auth.authHeaders(),
+    });
+  }
+
+  getTiebreakerSummary(): Observable<TiebreakerSummary> {
+    return this.http.get<TiebreakerSummary>(`${environment.apiBaseUrl}/tiebreakers/summary`, {
       headers: this.auth.authHeaders(),
     });
   }

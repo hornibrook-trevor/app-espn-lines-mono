@@ -1,0 +1,10 @@
+.season-recap {
+  max-width: 58rem;
+}
+
+@media print {
+  .season-results-wrapper { overflow: visible; }
+  .season-results-wrapper thead { display: table-header-group; }
+  .season-results-wrapper tfoot { display: table-row-group; }
+  .season-results-wrapper tr { break-inside: avoid; }
+}

@@ -1,0 +1,47 @@
+<main class="locksonly-page">
+  <div class="container-lg">
+    <h2 class="mb-4">Playoff Tiebreakers</h2>
+
+    @if (error()) {
+      <p class="alert alert-danger" role="alert">{{ error() }}</p>
+      <button class="btn btn-outline-secondary mb-3" type="button" (click)="load()">Refresh</button>
+    }
+    @if (view(); as entry) {
+      @if (entry.eligible) {
+        <section class="card mb-4" aria-labelledby="round-heading">
+          <div class="card-body">
+            <h3 class="h5" id="round-heading">{{ entry.round ?? 'Playoff results' }}</h3>
+            <p>{{ entry.season }} college football · Tied for place {{ entry.place }}</p>
+            <p role="status">{{ entry.message }}</p>
+            @if (entry.options?.length) {
+              <form (ngSubmit)="save()">
+                <label for="tiebreaker-pick" class="form-label">Playoff pick</label>
+                <select id="tiebreaker-pick" name="playoffPick" class="form-select mb-3"
+                  [disabled]="busy()" [(ngModel)]="selection" required>
+                  <option value="">Choose a pick</option>
+                  @for (option of entry.options; track option.id) {
+                    <option [value]="option.id">{{ option.matchup }} · {{ formatPick(option) }}</option>
+                  }
+                </select>
+                <button type="submit" class="btn btn-primary" [disabled]="!selection || busy()">Lock pick</button>
+              </form>
+            }
+          </div>
+        </section>
+
+        @if (entry.history?.length) {
+          <h3 class="h5">My playoff picks</h3>
+          <ul class="list-group">
+            @for (pick of entry.history; track pick.round) {
+              <li class="list-group-item">{{ pick.round }} · {{ formatPick(pick) }} · {{ pick.status }}</li>
+            }
+          </ul>
+        }
+      } @else {
+        <p>Only players assigned to a tie group by the commissioner can make playoff picks.</p>
+      }
+    } @else if (busy()) {
+      <p role="status">Loading tiebreakers…</p>
+    }
+  </div>
+</main>

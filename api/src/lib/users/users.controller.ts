@@ -67,6 +67,11 @@ export class UsersController {
     return this.usersService.updateUser(id, dto);
   }
 
+  @Patch(':id/tiebreaker')
+  async setTiebreakerPlace(@Param('id') id: string, @Body() body: { place: number | null }) {
+    return this.usersService.setTiebreakerPlace(id, body.place);
+  }
+
   @Patch(':id/active')
   async setActive(
     @Param('id') id: string,

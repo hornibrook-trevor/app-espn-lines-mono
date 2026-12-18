@@ -216,6 +216,20 @@
                   />
                   <label class="form-check-label" [for]="'admin-' + user.id">Admin</label>
                 </div>
+                <label class="form-label small mb-0" [for]="'tiebreaker-' + user.id">Tiebreaker place</label>
+                <input
+                  class="form-control form-control-sm"
+                  type="number"
+                  min="1"
+                  max="999"
+                  step="1"
+                  placeholder="Off"
+                  [id]="'tiebreaker-' + user.id"
+                  [value]="user.tiebreakerPlace ?? ''"
+                  [disabled]="busyUserId() !== null || !user.approved || user.active === false"
+                  (click)="$event.stopPropagation()"
+                  (change)="setTiebreakerPlace(user, $any($event.target).value)"
+                />
               </td>
               <td class="text-nowrap">
                 @if (!user.approved) {

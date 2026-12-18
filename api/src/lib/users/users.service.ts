@@ -13,6 +13,8 @@ import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import { parseSports, resolveUserSports, type SportKey } from '../utils/sports';
 
+import { TIEBREAKER_SEASON, TIEBREAKER_SPORT } from '../tiebreakers/tiebreaker-rounds';
+
 export type PublicUser = {
   id: string;
   email: string;
@@ -21,6 +23,7 @@ export type PublicUser = {
   approved: boolean;
   active: boolean;
   sports: SportKey[];
+  tiebreakerPlace: number | null;
   createdAt?: Date;
 };
 
@@ -47,6 +50,7 @@ export class UsersService implements OnModuleInit {
       approved: !!user.approved,
       active: user.active !== false,
       sports: resolveUserSports(user.sports),
+      tiebreakerPlace: user.tiebreakerSeason === TIEBREAKER_SEASON ? user.tiebreakerPlace ?? null : null,
       createdAt: (user as UserDocument & { createdAt?: Date }).createdAt,
     };
   }
@@ -124,6 +128,22 @@ export class UsersService implements OnModuleInit {
     if (dto.password) {
       user.passwordHash = await argon2.hash(dto.password);
     }
+    await user.save();
+    return this.toPublic(user);
+  }
+
+  async setTiebreakerPlace(userId: string, place: number | null): Promise<PublicUser> {
+    if (place !== null && (!Number.isInteger(place) || place < 1 || place > 999)) {
+      throw new BadRequestException('Enter a valid tied place or clear it to remove access.');
+    }
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+    if (place !== null && (!user.approved || user.active === false ||
+      !resolveUserSports(user.sports).includes(TIEBREAKER_SPORT))) {
+      throw new BadRequestException('This account needs active college football access.');
+    }
+    user.tiebreakerPlace = place ?? undefined;
+    user.tiebreakerSeason = place === null ? undefined : TIEBREAKER_SEASON;
     await user.save();
     return this.toPublic(user);
   }

@@ -29,6 +29,12 @@ export class User {
   @Prop({ type: [String], default: undefined })
   sports?: string[];
 
+  @Prop({ type: Number })
+  tiebreakerSeason?: number;
+
+  @Prop({ type: Number })
+  tiebreakerPlace?: number;
+
   @Prop()
   resetToken?: string;
 

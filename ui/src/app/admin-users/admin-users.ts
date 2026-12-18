@@ -249,6 +249,12 @@ export class AdminUsersComponent implements OnInit {
     this.run(user.id, this.usersApi.setRole(user.id, role));
   }
 
+  setTiebreakerPlace(user: AdminUser, value: string): void {
+    const place = value === '' ? null : Number(value);
+    if (place === (user.tiebreakerPlace ?? null)) return;
+    this.run(user.id, this.usersApi.setTiebreakerPlace(user.id, place));
+  }
+
   deactivate(user: AdminUser): void {
     if (this.isSelf(user)) return;
     if (!confirm(`Deactivate ${user.email}? They will not be able to log in.`)) {

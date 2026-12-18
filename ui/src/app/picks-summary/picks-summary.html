@@ -1,7 +1,7 @@
 <main class="locksonly-page no-print">
 <div class="container-xl">
   <h2 class="mb-4 text-center">{{ sportLabel }} Picks by Week</h2>
-  @if (auth.isAdmin()) {
+  @if (auth.isAdmin() && !selectedTiebreakerRound) {
     <p class="text-center text-muted mb-3">
       Undo a pick to reopen that sport and week so the player can submit again.
     </p>
@@ -42,10 +42,50 @@
         @for (week of [].constructor(maxWeeks); track week; let i = $index) {
           <option [value]="i + 1">Week {{ i + 1 }}</option>
         }
+        @if (tiebreakerRounds.length) {
+          <optgroup label="Tiebreakers">
+            @for (round of tiebreakerRounds; track round.number) {
+              <option [value]="'tiebreaker-' + round.number">{{ round.name }}</option>
+            }
+          </optgroup>
+        }
       </select>
     </div>
   </div>
 
+  @if (selectedTiebreakerRound; as round) {
+    <section aria-labelledby="weekly-tiebreaker-title">
+      <h3 id="weekly-tiebreaker-title" class="h5">Tiebreakers · {{ round.name }}</h3>
+      @if (round.players.length) {
+        <div class="table-responsive">
+          <table class="table table-striped table-bordered align-middle">
+            <thead class="table-dark">
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Tied place</th>
+                <th scope="col">Pick</th>
+                <th scope="col">Status</th>
+                <th scope="col">Margin</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (player of round.players; track player.userId) {
+                <tr>
+                  <th scope="row">{{ player.name }}</th>
+                  <td>{{ player.place }}</td>
+                  <td>{{ tiebreakerPickLabel(player) }}</td>
+                  <td>{{ player.status === 'not-submitted' ? 'Not submitted' : player.status }}</td>
+                  <td>{{ tiebreakerMarginLabel(player.margin) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="text-muted">No eligible players or submitted picks for this round yet.</p>
+      }
+    </section>
+  } @else {
   <div class="table-responsive">
     <table class="table table-striped table-bordered align-middle">
       <thead class="table-dark">
@@ -104,6 +144,7 @@
       </tbody>
     </table>
   </div>
+  }
 </div>
 </main>
 

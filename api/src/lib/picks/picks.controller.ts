@@ -61,6 +61,9 @@ export class PicksController {
       createPickDto.eventId,
     );
     const current = getCurrentSeasonAndWeek(new Date(), undefined, sportKey);
+    if (sportKey === 'americanfootball_ncaaf' && new Date() > current.end) {
+      throw new ForbiddenException('Regular college football picks are closed. Use Playoff Tiebreakers if eligible.');
+    }
     if (!current.picksOpen) {
       throw new ForbiddenException(
         `Picks open Tuesday at 12:00 AM Central. This week is ${current.rangeLabel}.`,
@@ -134,6 +137,13 @@ export class PicksController {
         },
         HttpStatus.CONFLICT,
       );
+    }
+
+    if (sportKey === 'americanfootball_ncaaf') {
+      const kickoff = await this.oddsService.getEventCommenceTime(createPickDto.eventId);
+      if (kickoff && new Date(kickoff) > current.end) {
+        throw new ForbiddenException('This game is outside the current regular-season week.');
+      }
     }
 
     const wantsLoy = createPickDto.loy === true;

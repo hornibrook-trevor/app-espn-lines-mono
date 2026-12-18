@@ -12,6 +12,7 @@ export type AdminUser = {
   approved: boolean;
   active: boolean;
   sports: string[];
+  tiebreakerPlace?: number | null;
   createdAt?: string;
 };
 
@@ -67,6 +68,14 @@ export class UsersAdminService {
     return this.http.patch<AdminUser>(
       `${this.baseUrl}/${userId}/role`,
       { role },
+      { headers: this.auth.authHeaders() },
+    );
+  }
+
+  setTiebreakerPlace(userId: string, place: number | null): Observable<AdminUser> {
+    return this.http.patch<AdminUser>(
+      `${this.baseUrl}/${userId}/tiebreaker`,
+      { place },
       { headers: this.auth.authHeaders() },
     );
   }

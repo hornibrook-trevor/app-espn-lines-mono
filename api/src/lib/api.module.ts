@@ -10,6 +10,7 @@ import { ResultsModule } from './results/results.module';
 import { PotModule } from './pot/pot.module';
 import { ScoreboardModule } from './scoreboard/scoreboard.module';
 import { HealthModule } from './health/health.module';
+import { TiebreakersModule } from './tiebreakers/tiebreakers.module';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import mongoose from 'mongoose';
@@ -40,6 +41,7 @@ import { mongoConnectOptions, resolveMongoUri } from './mongo-uri';
     EventsModule,
     OddsModule,
     ResultsModule,
+    TiebreakersModule,
     ScoreboardModule,
     PotModule,
   ],

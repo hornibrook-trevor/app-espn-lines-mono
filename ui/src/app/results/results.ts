@@ -1,4 +1,6 @@
-import { Component, OnInit, inject, ChangeDetectionStrategy, effect } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy, effect } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ResultsService } from './results.service';
@@ -10,18 +12,21 @@ import { SPORT_OPTIONS } from '../enums/sports.enum';
 @Component({
   selector: 'app-results',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './results.html',
   styleUrl: './results.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class ResultsComponent implements OnInit {
+export class ResultsComponent implements OnInit, OnDestroy {
   standings: IStandingRow[] = [];
   /** Bound as string so native <select> options work reliably. */
   season = '';
   seasons: string[] = [];
   loading = true;
   error: string | null = null;
+
+  printOpen = false;
+  private standingsRequest?: Subscription;
 
   private readonly resultsService = inject(ResultsService);
   private readonly dateService = inject(DateService);
@@ -39,6 +44,20 @@ export class ResultsComponent implements OnInit {
   get sportLabel(): string {
     const key = this.sportService.sportKey();
     return SPORT_OPTIONS.find((option) => option.key === key)?.label ?? key;
+  }
+
+  get standingsTotals() {
+    const totals = { wins: 0, losses: 0, voids: 0, superchargePoints: 0, points: 0 };
+
+    for (const row of this.standings) {
+      totals.wins += row.wins;
+      totals.losses += row.losses;
+      totals.voids += row.voids;
+      totals.superchargePoints += row.superchargePoints;
+      totals.points += row.points;
+    }
+
+    return totals;
   }
 
   get show2026PlayoffTiebreakers(): boolean {
@@ -60,11 +79,32 @@ export class ResultsComponent implements OnInit {
     this.loadStandings();
   }
 
+  openPrint(): void {
+    if (this.loading || this.error || !this.standings.length) return;
+    this.printOpen = true;
+    document.body.classList.add('summary-print-open');
+  }
+
+  closePrint(): void {
+    this.printOpen = false;
+    document.body.classList.remove('summary-print-open');
+  }
+
+  printSheet(): void {
+    window.print();
+  }
+
+  ngOnDestroy(): void {
+    this.standingsRequest?.unsubscribe();
+    this.closePrint();
+  }
+
   private loadStandings(): void {
+    this.standingsRequest?.unsubscribe();
     this.loading = true;
     this.error = null;
     const seasonNum = Number(this.season);
-    this.resultsService
+    this.standingsRequest = this.resultsService
       .getStandings(seasonNum, this.sportService.sportKey())
       .subscribe({
       next: (res) => {

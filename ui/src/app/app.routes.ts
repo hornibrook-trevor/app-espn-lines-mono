@@ -48,6 +48,12 @@ export const routes: Routes = [
       import('./pick/pick').then(m => m.Pick),
   },
   {
+    path: 'tiebreakers',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./tiebreakers/tiebreakers').then((m) => m.TiebreakersComponent),
+  },
+  {
     path: 'picks-summary',
     canActivate: [authGuard],
     loadComponent: () =>

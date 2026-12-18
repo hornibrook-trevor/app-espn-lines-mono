@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IPickSummary } from './picks-summary.model';
+import { IPickSummary, TiebreakerSummary, TiebreakerSummaryPlayer } from './picks-summary.model';
 import { DateService } from '../services/date.service';
 import { PicksSummaryService } from './picks-summary.service';
 import { SportService } from '../services/sport.service';
@@ -19,6 +19,7 @@ import { SPORT_OPTIONS } from '../enums/sports.enum';
 export class PicksSummary implements OnInit, OnDestroy {
   picks: IPickSummary[] = [];
   filteredPicks: IPickSummary[] = [];
+  tiebreakerSummary: TiebreakerSummary | null = null;
   /** Bound as string so native <select> options work reliably. */
   selectedWeek = '';
   /** Bound as string so native <select> options work reliably. */
@@ -46,7 +47,7 @@ export class PicksSummary implements OnInit, OnDestroy {
       const week = Number(this.selectedWeek) || this.dateService.currentWeek();
       const nextWeek = Math.min(week, this.maxWeeks);
       this.currentWeek = this.dateService.currentWeek();
-      this.selectedWeek = String(nextWeek);
+      if (!this.selectedTiebreakerRound) this.selectedWeek = String(nextWeek);
       this.applyFilters();
     });
   }
@@ -58,6 +59,10 @@ export class PicksSummary implements OnInit, OnDestroy {
       this.picks = data;
       this.applyFilters();
     });
+    this.picksService.getTiebreakerSummary().subscribe({
+      next: (summary) => { this.tiebreakerSummary = summary; },
+      error: () => { this.tiebreakerSummary = null; },
+    });
   }
 
   get sportLabel(): string {
@@ -65,8 +70,29 @@ export class PicksSummary implements OnInit, OnDestroy {
     return SPORT_OPTIONS.find((option) => option.key === key)?.label ?? key;
   }
 
+  get tiebreakerRounds() {
+    return this.sportService.sportKey() === 'americanfootball_ncaaf' &&
+      this.tiebreakerSummary?.season === Number(this.selectedSeason)
+      ? this.tiebreakerSummary.rounds : [];
+  }
+
+  get selectedTiebreakerRound() {
+    return this.tiebreakerRounds.find((round) => this.selectedWeek === 'tiebreaker-' + round.number);
+  }
+
+  tiebreakerPickLabel(player: TiebreakerSummaryPlayer): string {
+    return player.team ? formatPickLabel(player.team, player.line, player.market, player) : '—';
+  }
+
+  tiebreakerMarginLabel(margin: number | null): string {
+    return formatSignedLine(margin);
+  }
+
   onSeasonChange(season: string) {
     this.selectedSeason = season;
+    if (this.selectedWeek.startsWith('tiebreaker-') && !this.selectedTiebreakerRound) {
+      this.selectedWeek = String(this.currentWeek);
+    }
     this.applyFilters();
   }
 

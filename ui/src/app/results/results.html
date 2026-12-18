@@ -1,4 +1,4 @@
-<main class="locksonly-page">
+<main class="locksonly-page no-print" [inert]="printOpen">
 <div class="container-xl">
   <h2 class="mb-4 text-center">{{ sportLabel }} Running Score</h2>
   <p class="text-center text-muted mb-3">
@@ -21,6 +21,14 @@
       </select>
     </div>
   </div>
+
+  @if (!loading && !error && standings.length) {
+    <div class="text-center mb-4">
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="openPrint()">
+        Print season recap
+      </button>
+    </div>
+  }
 
   @if (show2026PlayoffTiebreakers) {
     <section class="card mb-4" aria-labelledby="playoff-tiebreakers-heading">
@@ -53,7 +61,13 @@
   } @else if (!standings.length) {
     <p class="text-center text-muted">No graded picks yet for season {{ season }}.</p>
   } @else {
-    <div class="table-responsive">
+    <ng-container [ngTemplateOutlet]="seasonStandings" />
+  }
+</div>
+</main>
+
+<ng-template #seasonStandings>
+    <div class="table-responsive season-results-wrapper">
       <table class="table table-striped table-bordered align-middle">
         <thead class="table-dark">
           <tr>
@@ -79,8 +93,34 @@
             </tr>
           }
         </tbody>
+        <tfoot class="table-dark">
+          @let totals = standingsTotals;
+          <tr>
+            <th scope="row" colspan="2">Group totals</th>
+            <td>{{ totals.wins }}</td>
+            <td>{{ totals.losses }}</td>
+            <td>{{ totals.voids }}</td>
+            <td>{{ totals.superchargePoints }}</td>
+            <td>{{ totals.points }}</td>
+          </tr>
+        </tfoot>
       </table>
     </div>
-  }
-</div>
-</main>
+</ng-template>
+
+@if (printOpen) {
+  <section class="summary-print-sheet" role="dialog" aria-modal="true" aria-labelledby="season-print-title">
+    <div class="summary-print-toolbar no-print">
+      <button type="button" class="btn btn-primary btn-sm" (click)="printSheet()">Print / Save PDF</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closePrint()">Done</button>
+    </div>
+    <header class="summary-print-ribbon">
+      <img src="/assets/locksonly-logo.png" alt="LocksOnly" class="summary-print-logo" />
+      <h2 class="h4 mb-1" id="season-print-title">{{ season }} {{ sportLabel }} season recap</h2>
+      <p class="summary-print-meta">Regular-season standings</p>
+    </header>
+    <div class="summary-print-card season-recap">
+      <ng-container [ngTemplateOutlet]="seasonStandings" />
+    </div>
+  </section>
+}
