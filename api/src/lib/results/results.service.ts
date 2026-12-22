@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import axios, { AxiosInstance } from 'axios';
 import { GameResult, GameResultDocument } from './game-result.schema';
 import { Pick, PickDocument } from '../picks/picks.schema';
+import { TiebreakerPick } from '../tiebreakers/tiebreaker-pick.schema';
 import { getCurrentSeasonAndWeek } from '../utils/seasson-week.util';
 import {
   applyGradedPick,
@@ -64,6 +65,8 @@ export class ResultsService implements OnModuleInit {
     private readonly gameResultModel: Model<GameResultDocument>,
     @InjectModel(Pick.name)
     private readonly pickModel: Model<PickDocument>,
+    @InjectModel(TiebreakerPick.name)
+    private readonly tiebreakerPickModel: Model<TiebreakerPick>,
     private readonly usageTracker: OddsUsageService,
   ) {
     this.apiKey = process.env.ODDS_API_KEY || '';
@@ -103,6 +106,14 @@ export class ResultsService implements OnModuleInit {
   }
 
   async onModuleInit() {
+    try {
+      await this.backfillFirstRoundIowaTennessee();
+    } catch (err) {
+      this.log.error(
+        'Failed to backfill Iowa/Tennessee playoff final',
+        err instanceof Error ? err.stack ?? err.message : String(err),
+      );
+    }
     try {
       await this.backfillMargins();
     } catch (err) {
@@ -377,6 +388,42 @@ export class ResultsService implements OnModuleInit {
           game.homeScore,
           game.awayScore,
         );
+  }
+
+  private async backfillFirstRoundIowaTennessee(): Promise<void> {
+    // One-time backfill for the CFP final that fell outside the score-feed window.
+    const picks = await this.tiebreakerPickModel.find({
+      season: 2026,
+      round: 1,
+      place: 1,
+      market: 'totals',
+      team: { $regex: '^under$', $options: 'i' },
+      line: 36.5,
+    }).select('eventId').lean();
+    if (picks.length !== 1) {
+      this.log.warn('Expected one Iowa/Tennessee first-round under pick, found ' + picks.length);
+      return;
+    }
+
+    const eventId = picks[0].eventId;
+    const existing = await this.gameResultModel.findOne({ eventId }).lean();
+    if (existing?.completed && existing.sportKey === 'americanfootball_ncaaf' &&
+        existing.homeScore === 24 && existing.awayScore === 25) return;
+
+    await this.gameResultModel.updateOne({ eventId }, {
+      $set: {
+        eventId,
+        sportKey: 'americanfootball_ncaaf',
+        commenceTime: new Date('2026-12-19T17:00:00.000Z'),
+        homeTeam: 'Tennessee Volunteers',
+        awayTeam: 'Iowa Hawkeyes',
+        homeScore: 24,
+        awayScore: 25,
+        completed: true,
+        lastUpdate: new Date('2026-12-19T20:41:00.000Z'),
+      },
+    }, { upsert: true });
+    this.log.log('Backfilled official Iowa 25, Tennessee 24 final for ' + eventId);
   }
 
   private async backfillMargins(): Promise<void> {
