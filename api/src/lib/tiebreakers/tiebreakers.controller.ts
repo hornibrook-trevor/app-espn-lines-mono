@@ -5,8 +5,6 @@ import {
   Controller,
   ForbiddenException,
   Get,
-  Logger,
-  OnModuleInit,
   Post,
   Req,
   UseGuards,
@@ -52,9 +50,7 @@ class SubmitTiebreakerPick {
 
 @Controller('tiebreakers')
 @UseGuards(JwtAuthGuard)
-export class TiebreakersController implements OnModuleInit {
-  private readonly log = new Logger(TiebreakersController.name);
-
+export class TiebreakersController {
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(TiebreakerPick.name) private readonly picks: Model<TiebreakerPick>,
@@ -63,84 +59,6 @@ export class TiebreakersController implements OnModuleInit {
     private readonly oddsService: OddsService,
     private readonly results: ResultsService,
   ) {}
-
-  async onModuleInit(): Promise<void> {
-    await this.recordSeathQuarterfinalPick();
-  }
-
-  private async recordSeathQuarterfinalPick(): Promise<void> {
-    const seathId = '6a95bf02d6e5e4c39dd37fa6';
-    const daleId = '6a7cc88b24a1d98663c0ca39';
-    const user = await this.users.findOne({
-      _id: new Types.ObjectId(seathId), displayName: 'Seath',
-      tiebreakerSeason: TIEBREAKER_SEASON, tiebreakerPlace: 1,
-      approved: true, active: { $ne: false },
-    }).select('_id').lean();
-    if (!user) throw new Error('Seath correction: expected player and tie group not found');
-
-    const filter = { userId: new Types.ObjectId(seathId), season: TIEBREAKER_SEASON, round: 2 };
-    const matches = (pick: TiebreakerPick | null): boolean =>
-      !!pick && pick.place === 1 && pick.team === 'Notre Dame Fighting Irish' &&
-      pick.market === 'spreads' && pick.line === -8.5;
-    const existing = await this.picks.findOne(filter).lean();
-    if (existing) {
-      if (!matches(existing)) throw new Error('Seath correction: conflicting Quarterfinal pick exists');
-      this.log.log('Seath correction: Notre Dame -8.5 already stored');
-      return;
-    }
-
-    const firstRound = await this.picks.find({
-      season: TIEBREAKER_SEASON, place: 1, round: 1,
-    }).lean();
-    const graded = await this.gradeHistory(firstRound);
-    if (graded.length !== 2 ||
-        graded.find((pick) => String(pick.userId) === seathId)?.status !== 'lost' ||
-        graded.find((pick) => String(pick.userId) === daleId)?.status !== 'lost') {
-      throw new Error('Seath correction: first-place First Round tie is not two losses');
-    }
-
-    const round = TIEBREAKER_ROUNDS[1];
-    const now = new Date();
-    const findEventIds = async (): Promise<string[]> => {
-      const quotes = await this.odds.find({
-        sport: TIEBREAKER_SPORT, bookmakerKey: 'draftkings', market: 'spreads',
-        team: 'Notre Dame Fighting Irish',
-        commenceTime: { $gte: round.start, $lt: round.end, $gt: now.toISOString() },
-      }).select('eventId').lean();
-      return [...new Set(quotes.map((quote) => quote.eventId))];
-    };
-    let eventIds = await findEventIds();
-    if (eventIds.length === 0) {
-      await this.oddsService.fetchAndSaveSportMainlines(TIEBREAKER_SPORT, {
-        allowInsert: true, markets: 'spreads', bookmakers: 'draftkings',
-      });
-      eventIds = await findEventIds();
-    }
-    if (eventIds.length !== 1) throw new Error('Seath correction: Notre Dame event is missing or ambiguous');
-    const eventId = eventIds[0];
-    const teams = await this.odds.distinct('team', {
-      eventId, sport: TIEBREAKER_SPORT, bookmakerKey: 'draftkings', market: 'spreads',
-    });
-    if (teams.length !== 2 || !teams.includes('Notre Dame Fighting Irish') ||
-        !teams.includes('Iowa Hawkeyes') || !isTiebreakerGame(2, teams)) {
-      throw new Error('Seath correction: Notre Dame/Iowa event did not match');
-    }
-
-    try {
-      await this.picks.create({
-        ...filter, place: 1, eventId, team: 'Notre Dame Fighting Irish',
-        market: 'spreads', line: -8.5,
-        commissionerNote: 'Historical line requested after the pending prior-round result blocked submission',
-      });
-    } catch (error) {
-      if ((error as { code?: number }).code !== 11000) throw error;
-    }
-    const stored = await this.picks.findOne(filter).lean();
-    if (!matches(stored) || stored?.eventId !== eventId) {
-      throw new Error('Seath correction: saved Quarterfinal pick did not match');
-    }
-    this.log.log('Seath correction: Notre Dame -8.5 saved and read back');
-  }
 
   @Get()
   async view(@Req() request: Request) {
