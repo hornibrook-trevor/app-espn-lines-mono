@@ -83,6 +83,22 @@ async function bootstrap() {
       mongo,
     });
   });
+  // Temporary read-only production check for the commissioner correction.
+  server.get('/health/check-qf-a7bd3a2e9c41', async (_req, res) => {
+    if (!ready) {
+      res.status(503).json({ status: 'starting' });
+      return;
+    }
+    try {
+      const pick = await mongoose.connection.db?.collection('tiebreakerpicks').findOne(
+        { userId: new mongoose.Types.ObjectId('6a95bf02d6e5e4c39dd37fa6'), season: 2026, round: 2 },
+        { projection: { _id: 0, team: 1, line: 1, market: 1, place: 1, eventId: 1, commissionerNote: 1 } },
+      );
+      res.json({ found: !!pick, pick: pick ?? null });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+    }
+  });
   server.use('/api', (_req, res, next) => {
     if (ready) {
       next();
