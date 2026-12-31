@@ -18,7 +18,20 @@ jobs:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
-      - name: Read targeted Cloud Run startup logs
+      - name: Inspect service configuration shape without values
         run: |
-          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="spreadhead-picks-api" AND resource.labels.revision_name="spreadhead-picks-api-00079-bvp" AND (textPayload:"Seath commissioner correction" OR jsonPayload.message:"Seath commissioner correction")' \
-            --project=fast-ability-283416 --limit=20 --format=json
+          gcloud run services describe spreadhead-picks-api --project=fast-ability-283416 --region=us-central1 --format=json > /tmp/service.json
+          python3 - <<'PY'
+          import json
+          with open('/tmp/service.json') as f:
+              service = json.load(f)
+          template = service.get('spec', {}).get('template', {})
+          spec = template.get('spec', {})
+          container = spec.get('containers', [{}])[0]
+          print(json.dumps({
+              'image': container.get('image'),
+              'service_account': spec.get('serviceAccountName'),
+              'env': [{'name': e.get('name'), 'kind': 'valueFrom' if e.get('valueFrom') else 'value'} for e in container.get('env', [])],
+              'template_annotation_keys': sorted(template.get('metadata', {}).get('annotations', {}).keys()),
+          }, indent=2))
+          PY
