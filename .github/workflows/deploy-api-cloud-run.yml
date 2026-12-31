@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'api/**'
+      - 'packages/**'
+      - 'Dockerfile.api'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/deploy-api-cloud-run.yml'
   workflow_dispatch:
 
 env:
