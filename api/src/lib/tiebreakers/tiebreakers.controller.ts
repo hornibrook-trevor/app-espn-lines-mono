@@ -5,6 +5,8 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Logger,
+  OnModuleInit,
   Post,
   Req,
   UseGuards,
@@ -50,7 +52,9 @@ class SubmitTiebreakerPick {
 
 @Controller('tiebreakers')
 @UseGuards(JwtAuthGuard)
-export class TiebreakersController {
+export class TiebreakersController implements OnModuleInit {
+  private readonly log = new Logger(TiebreakersController.name);
+
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(TiebreakerPick.name) private readonly picks: Model<TiebreakerPick>,
@@ -59,6 +63,79 @@ export class TiebreakersController {
     private readonly oddsService: OddsService,
     private readonly results: ResultsService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    // One-time commissioner correction for Seath's blocked 2026 Quarterfinal pick.
+    // Fail startup if the target is ambiguous; never replace another pick.
+    await this.recordSeathHistoricalQuarterfinalLine();
+  }
+
+  private async recordSeathHistoricalQuarterfinalLine(): Promise<void> {
+    const userId = '6a95bf02d6e5e4c39dd37fa6';
+    const user = await this.users.findOne({
+      _id: new Types.ObjectId(userId),
+      displayName: 'Seath',
+      tiebreakerSeason: TIEBREAKER_SEASON,
+      tiebreakerPlace: 1,
+      approved: true,
+      active: { $ne: false },
+    }).select('_id').lean();
+    if (!user) throw new Error('Seath commissioner correction: player or tie group did not match');
+
+    const filter = { userId: new Types.ObjectId(userId), season: TIEBREAKER_SEASON, round: 2 };
+    const checkStored = (pick: TiebreakerPick | null): boolean =>
+      !!pick && pick.place === 1 && pick.team === 'Notre Dame Fighting Irish' &&
+      pick.market === 'spreads' && pick.line === -8.5;
+    const existing = await this.picks.findOne(filter).lean();
+    if (existing) {
+      if (!checkStored(existing)) throw new Error('Seath commissioner correction: a different Quarterfinal pick exists');
+      this.log.log('Seath commissioner correction verified: Notre Dame -8.5 already recorded');
+      return;
+    }
+
+    const now = new Date();
+    const state = await this.entry(userId, now);
+    if (!state?.canPick || state.activeRound?.number !== 2 || state.place !== 1) {
+      throw new Error('Seath commissioner correction: player is not eligible for Quarterfinals');
+    }
+
+    const round = TIEBREAKER_ROUNDS[1];
+    const quotes = await this.odds.find({
+      sport: TIEBREAKER_SPORT,
+      bookmakerKey: 'draftkings',
+      market: 'spreads',
+      team: 'Notre Dame Fighting Irish',
+      commenceTime: { $gte: round.start, $lt: round.end, $gt: now.toISOString() },
+    }).select('eventId').lean();
+    const eventIds = [...new Set(quotes.map((quote) => quote.eventId))];
+    if (eventIds.length !== 1) {
+      throw new Error('Seath commissioner correction: expected one upcoming Notre Dame Quarterfinal');
+    }
+    const eventId = eventIds[0];
+    const teams = await this.odds.distinct('team', {
+      eventId, sport: TIEBREAKER_SPORT, bookmakerKey: 'draftkings', market: 'spreads',
+    });
+    if (teams.length !== 2 || !teams.includes('Notre Dame Fighting Irish') ||
+        !teams.includes('Iowa Hawkeyes') || !isTiebreakerGame(2, teams)) {
+      throw new Error('Seath commissioner correction: Notre Dame/Iowa matchup did not match');
+    }
+
+    try {
+      await this.picks.create({
+        ...filter, place: 1, eventId, team: 'Notre Dame Fighting Irish',
+        market: 'spreads', line: -8.5,
+        commissionerNote: 'Historical line requested by commissioner after prior-round result blocked submission',
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      // Another instance may have inserted the same pick during startup.
+    }
+    const stored = await this.picks.findOne(filter).lean();
+    if (!checkStored(stored) || stored?.eventId !== eventId) {
+      throw new Error('Seath commissioner correction: saved pick did not match Notre Dame -8.5');
+    }
+    this.log.log('Seath commissioner correction saved and verified: Notre Dame -8.5');
+  }
 
   @Get()
   async view(@Req() request: Request) {
