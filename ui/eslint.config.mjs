@@ -16,6 +16,9 @@ export default [
           style: 'camelCase',
         },
       ],
+      // The existing UI components use Eager change detection for subscription-driven
+      // state updates. Migrating to OnPush requires updating those paths separately.
+      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
       '@angular-eslint/component-selector': [
         'error',
         {
