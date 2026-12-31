@@ -76,5 +76,6 @@ jobs:
             --image="${IMAGE}:${GITHUB_SHA}" \
             --no-cpu-throttling \
             --min-instances=1 \
+            --startup-probe=httpGet.path=/health,httpGet.port=8080,periodSeconds=10,timeoutSeconds=5,failureThreshold=30 \
             "${EXTRA[@]}" \
             --quiet
