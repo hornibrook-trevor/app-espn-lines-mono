@@ -149,4 +149,5 @@ bootstrap().catch((err) => {
     err instanceof Error ? err.stack ?? err.message : String(err),
     'Bootstrap',
   );
+  process.exit(1);
 });
