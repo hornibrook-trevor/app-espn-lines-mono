@@ -26,6 +26,9 @@ export class TiebreakerPick {
 
   @Prop({ type: Number, required: true })
   line: number;
+
+  @Prop()
+  commissionerNote?: string;
 }
 
 export const TiebreakerPickSchema = SchemaFactory.createForClass(TiebreakerPick);
